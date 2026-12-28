@@ -1,0 +1,8 @@
+{
+  "deps": [
+    {
+      "locator": "github.com/ponylang/github_rest_api.git",
+      "version": "fdf0eb2ede50341d832c6f51848312bbb26ee41b"
+    }
+  ]
+}

@@ -8,7 +8,7 @@ This document is aimed at members of the team who might be cutting a release of 
 
 ## Releasing
 
-Please note that this document was written with the assumption that you are using a clone of the `changelog-bot` repo. You have to be using a clone rather than a fork. It is advised to your do this by making a fresh clone of the `release-notes-reminder-bot-action` repo from which you will release.
+Use a fresh clone of the upstream repository.
 
 ```bash
 git clone git@github.com:ponylang/release-notes-reminder-bot-action.git release-notes-reminder-bot-action-release-clean
@@ -19,12 +19,99 @@ Before getting started, you will need a number for the version that you will be 
 
 The "golden commit" must be `HEAD` on the `main` branch of this repository. At this time, releasing from any other location is not supported.
 
-For the duration of this document, that we are releasing version is `0.3.1`. Any place you see those values, please substitute your own version.
+Before tagging, confirm that the PR and nightly breakage checks pass and
+run the action-testing smoke check below. The build uses the shared-docker
+nightly builder while the GitHub API dependency requires a newer ponyc than
+the latest release. Switch the Dockerfile to the release builder when it
+can build the locked dependency. The breakage workflow continues to test
+the moving nightly builder.
+
+Substitute the agreed version for `0.3.1` in the commands below.
 
 ```bash
 git tag release-0.3.1
 git push origin release-0.3.1
 ```
+
+The release workflow creates the GitHub Release for the version tag
+before building the action. It publishes these files on the GitHub
+Release:
+
+* `release-notes-reminder-bot-action-x86-64-unknown-linux.tar.gz`
+* `release-notes-reminder-bot-action-x86-64-unknown-linux.tar.gz.sha512`
+
+The Linux archive contains a static x86-64 executable named `reminder`
+under the version directory. The binary uses the system CA bundle by
+default. Set `SSL_CERT_FILE` for a different CA bundle or
+`SSL_CERT_DIR` for one hash-indexed CA directory. Set `API_CREDENTIALS`
+and `GITHUB_EVENT_PATH` as you would for the Docker action.
+
+The workflow also publishes the image with the same executable to
+`ghcr.io/ponylang/release-notes-reminder-bot-action:0.3.1` and
+`ghcr.io/ponylang/release-notes-reminder-bot-action:latest`. The
+announcement publishes the release notes after both uploads succeed.
+Check that `action.yml` at the version tag references the versioned GHCR
+image, the GitHub Release has both files, and the checksum matches the
+downloaded archive.
+
+If the upload fails before announcement, rerun the publish job to
+replace the archive and checksum before starting another version.
+The upload removes existing files with those names before uploading
+replacements. If the retry fails, one or both files can be missing.
+Check that the archive matches its checksum.
+
+## Nightly images
+
+The shared pony-services scheduler dispatches Nightlies from `main`.
+The workflow tests and builds with the same nightly builder digest.
+It publishes a Docker image under
+`ghcr.io/ponylang/nightly/release-notes-reminder-bot-action` with a UTC
+`YYYYMMDD` tag. After upload, the workflow prunes tagged images older
+than 90 days in that package. The release package has its own retention.
+
+After Nightlies lands, dispatch it once from `main`.
+
+```bash
+gh workflow run nightlies.yml --repo ponylang/release-notes-reminder-bot-action --ref main
+```
+
+After the first image publishes, check that the package grants this
+repository Admin access. If lack of access blocked retention, grant
+access and rerun the failed job. GHCR starts new packages as private.
+Set the nightly package to public before testing access from
+`ponylang/action-testing`.
+
+Use the UTC tag from the publish log to resolve and pull the image.
+
+```bash
+image=ghcr.io/ponylang/nightly/release-notes-reminder-bot-action
+nightly_tag=YYYYMMDD
+digest=$(docker buildx imagetools inspect "$image:$nightly_tag" --format '{{ .Manifest.Digest }}')
+docker pull "$image@$digest"
+```
+
+Use the pulled reference, `$image@$digest`, in the smoke check below.
+Deploy the scheduler change once GitHub has registered the Nightlies
+workflow on `main`. Verify the first scheduled dispatch from pony-services.
+
+## Smoke check in action-testing
+
+Use fresh, unlabeled fixture PRs in `ponylang/action-testing`. Give one PR
+no release note and the other an added file under `.release-notes/`. In a
+temporary workflow on a test branch, prepare a labeled event with each
+fixture's repository, PR number, and author. A real changelog label
+would also run the reminder already installed in that repository.
+
+Before release, build the candidate commit with `make build tag=smoke`.
+After release, pull the versioned GHCR image and use fresh PRs. To test
+a nightly image, use the digest from the Nightlies procedure above. Run the
+image with `docker run`, mount the fixture read-only, and set
+`GITHUB_EVENT_PATH` to the path inside the container. Pass the workflow
+token as `API_CREDENTIALS` and give the job `pull-requests: write`.
+
+Check that the first fixture receives one reminder and keeps one on a
+repeat invocation. Check that the second fixture receives zero reminders.
+Close the fixture PRs after the check.
 
 ## If something goes wrong
 
@@ -36,6 +123,9 @@ As documented above, a release is started by pushing a tag of the form `release-
 
 ## Announce release
 
-The release process can be manually restarted from here by push a tag of the form `announce-x.y.z`. The tag must be on a commit that is after "Release x.y.z" commit that was generated during the `Start a release` portion of the process.
-
-If you need to restart from here, you will need to pull the latest updates from the release-notes-reminder-bot-action repo as it will have changed and the commit you need to tag will not be available in your copy of the repo with pulling.
+If the announcement job ran and failed, rerun the failed job. If the
+uploads succeeded but no announcement ran, pull the latest changes to
+`main` and push an `announce-x.y.z` tag on a commit after the release
+commit. Before the first announcement, the workflow verifies the
+archive checksum and compares the archive binary with the binary in
+the versioned image.
