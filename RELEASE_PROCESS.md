@@ -8,7 +8,7 @@ This document is aimed at members of the team who might be cutting a release of 
 
 ## Releasing
 
-Please note that this document was written with the assumption that you are using a clone of the `changelog-bot` repo. You have to be using a clone rather than a fork. It is advised to your do this by making a fresh clone of the `release-notes-reminder-bot-action` repo from which you will release.
+Use a fresh clone of the upstream repository.
 
 ```bash
 git clone git@github.com:ponylang/release-notes-reminder-bot-action.git release-notes-reminder-bot-action-release-clean
@@ -19,12 +19,42 @@ Before getting started, you will need a number for the version that you will be 
 
 The "golden commit" must be `HEAD` on the `main` branch of this repository. At this time, releasing from any other location is not supported.
 
-For the duration of this document, that we are releasing version is `0.3.1`. Any place you see those values, please substitute your own version.
+Before tagging, confirm that the PR and nightly breakage checks pass and
+run the action-testing smoke check below. The build uses the shared-docker
+nightly builder while the GitHub API dependency requires a newer ponyc than
+the latest release. Switch the Dockerfile to the release builder when it
+can build the locked dependency. The breakage workflow continues to test
+the moving nightly builder.
+
+Substitute the agreed version for `0.3.1` in the commands below.
 
 ```bash
 git tag release-0.3.1
 git push origin release-0.3.1
 ```
+
+The release workflow builds the action from the resulting version tag and
+publishes `ghcr.io/ponylang/release-notes-reminder-bot-action:0.3.1` and
+`ghcr.io/ponylang/release-notes-reminder-bot-action:latest`. Check that
+`action.yml` at the version tag references the versioned GHCR image.
+
+## Smoke check in action-testing
+
+Use fresh, unlabeled fixture PRs in `ponylang/action-testing`. Give one PR
+no release note and the other an added file under `.release-notes/`. In a
+temporary workflow on a test branch, prepare a labeled event with each
+fixture's repository, PR number, and author. A real changelog label
+would also run the reminder already installed in that repository.
+
+Before release, build the candidate commit with `make build tag=smoke`.
+After release, pull the versioned GHCR image and use fresh PRs. Run the
+image with `docker run`, mount the fixture read-only, and set
+`GITHUB_EVENT_PATH` to the path inside the container. Pass the workflow
+token as `API_CREDENTIALS` and give the job `pull-requests: write`.
+
+Check that the first fixture receives one reminder and keeps one on a
+repeat invocation. Check that the second fixture receives zero reminders.
+Close the fixture PRs after the check.
 
 ## If something goes wrong
 

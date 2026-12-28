@@ -11,6 +11,9 @@ Bot to remind that release notes are needed when a CHANGELOG label is added to a
 ```yml
 name: Release Notes Reminder Bot
 
+permissions:
+  pull-requests: write
+
 on:
   pull_request_target:
     types: [labeled]
@@ -21,16 +24,12 @@ jobs:
     name: Prompt to add release notes
     steps:
       - name: Prompt to add release notes
-        uses: docker://ponylang/release-notes-reminder-bot-action:0.1.2
+        uses: docker://ghcr.io/ponylang/release-notes-reminder-bot-action:0.1.2
         env:
-          API_CREDENTIALS: "${{ secrets.GITHUB_ACTOR }}:${{ secrets.GITHUB_TOKEN }}"
+          API_CREDENTIALS: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-API_CREDENTIALS can be of two forms. If you would like to post the release
-notes reminder comment as a specific user, then create a personal access token
-as that user and set API_CREDENTIALS to the token value.
-
-If you are ok with the comment being posted as "GitHub Bot" then you can set
-API_CREDENTIALS to `"${{ secrets.GITHUB_ACTOR }}:${{ secrets.GITHUB_TOKEN }}"`.
-You do not need to supply GITHUB_ACTOR nor GITHUB_TOKEN as they are supplied by
-the GitHub actions environment already.
+Set `API_CREDENTIALS` to the workflow token to post as GitHub Actions. To
+post as a specific account, supply that account's token with permission to
+comment on the pull request. The Pony implementation also accepts
+`actor:token` and uses the token to authenticate.

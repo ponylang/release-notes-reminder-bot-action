@@ -1,22 +1,29 @@
-IMAGE := ponylang/release-notes-reminder-bot-action
-
-ifndef tag
-  IMAGE_TAG := $(shell cat VERSION)
-else
-  IMAGE_TAG := $(tag)
-endif
+IMAGE := ghcr.io/ponylang/release-notes-reminder-bot-action
+tag ?= $(shell cat VERSION)
+DOCKER_BUILD_ARGS ?=
 
 all: build
 
 build:
-	docker build --pull -t "ghcr.io/${IMAGE}:${IMAGE_TAG}" .
-	docker build --pull -t "ghcr.io/${IMAGE}:latest" .
+	docker build --pull $(DOCKER_BUILD_ARGS) -t "$(IMAGE):$(tag)" -t "$(IMAGE):latest" .
+
+test-image:
+	docker build --pull $(DOCKER_BUILD_ARGS) --target test .
 
 push: build
-	docker push "ghcr.io/${IMAGE}:${IMAGE_TAG}"
-	docker push "ghcr.io/${IMAGE}:latest"
+	docker push "$(IMAGE):$(tag)"
+	docker push "$(IMAGE):latest"
 
-pylint: build
-	docker run --entrypoint pylint --rm "ghcr.io/${IMAGE}:latest" /entrypoint.py
+binary:
+	corral run -- ponyc -Dlibressl -o build reminder
 
-.PHONY: build pylint
+test:
+	corral fetch
+	corral run -- ponyc --debug -Dlibressl -Dreminder_tests -o build/test reminder
+	build/test/reminder --sequential
+
+lint:
+	corral fetch
+	corral run -- pony-lint reminder
+
+.PHONY: all build push binary test lint test-image
