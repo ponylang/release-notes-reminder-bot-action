@@ -1,4 +1,5 @@
 IMAGE := ghcr.io/ponylang/release-notes-reminder-bot-action
+NIGHTLY_IMAGE := ghcr.io/ponylang/nightly/release-notes-reminder-bot-action
 tag ?= $(shell cat VERSION)
 DOCKER_BUILD_ARGS ?=
 
@@ -15,9 +16,10 @@ push: build
 	docker push "$(IMAGE):$(tag)"
 	docker push "$(IMAGE):latest"
 
+push-nightly: nightly_tag := $(shell date -u +%Y%m%d)
 push-nightly:
-	$(MAKE) build tag=nightly
-	docker push "$(IMAGE):nightly"
+	$(MAKE) build IMAGE="$(NIGHTLY_IMAGE)" tag="$(nightly_tag)"
+	docker push "$(NIGHTLY_IMAGE):$(nightly_tag)"
 
 binary:
 	corral run -- ponyc -Dlibressl -o build reminder

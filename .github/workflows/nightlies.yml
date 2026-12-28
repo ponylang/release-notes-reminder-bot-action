@@ -1,19 +1,18 @@
 name: Nightlies
 
 on:
-  schedule:
-    - cron: '17 4 * * *'
   workflow_dispatch:
 
-permissions:
-  contents: read
-  packages: write
+permissions: {}
 
 jobs:
   build-and-push-image:
     name: Build and publish nightly action image
     if: github.ref == 'refs/heads/main'
     concurrency: nightlies
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6.0.2
@@ -37,8 +36,30 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push
         run: make push-nightly
-      - name: Send alert on failure
-        if: ${{ failure() }}
+
+  prune-old-nightlies:
+    name: Prune GHCR nightlies older than 90 days
+    needs: build-and-push-image
+    permissions:
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prune
+        uses: snok/container-retention-policy@d3bdcf5ce9b05f685154e4a16c39233b245e3d53
+        with:
+          account: ponylang
+          token: ${{ secrets.GITHUB_TOKEN }}
+          image-names: nightly/release-notes-reminder-bot-action
+          tag-selection: tagged
+          cut-off: 90d
+
+  notify:
+    name: Report nightly release failure
+    needs: [build-and-push-image, prune-old-nightlies]
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send alert
         uses: zulip/github-actions-zulip/send-message@bd8ec52de371d139ae8313661b7d8318c19266aa
         with:
           api-key: ${{ secrets.ZULIP_SCHEDULED_JOB_FAILURE_API_KEY }}

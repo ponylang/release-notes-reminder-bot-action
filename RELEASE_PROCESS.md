@@ -40,12 +40,12 @@ publishes `ghcr.io/ponylang/release-notes-reminder-bot-action:0.3.1` and
 
 ## Nightly images
 
-The Nightlies workflow runs daily and supports manual runs from `main`.
-It tests and builds with the same nightly builder digest. On success
-it pushes `ghcr.io/ponylang/release-notes-reminder-bot-action:nightly`.
-The release workflow publishes the version tags and `latest`. The
-release announcement workflow removes old untagged images, including
-images left untagged by a nightly update.
+The shared pony-services scheduler dispatches Nightlies from `main`.
+The workflow tests and builds with the same nightly builder digest.
+It publishes a Docker image under
+`ghcr.io/ponylang/nightly/release-notes-reminder-bot-action` with a UTC
+`YYYYMMDD` tag. After upload, the workflow prunes tagged images older
+than 90 days in that package. The release package has its own retention.
 
 After Nightlies lands, dispatch it once from `main`.
 
@@ -53,15 +53,24 @@ After Nightlies lands, dispatch it once from `main`.
 gh workflow run nightlies.yml --repo ponylang/release-notes-reminder-bot-action --ref main
 ```
 
-Wait for the workflow to pass, then resolve and pull the image by digest.
+After the first image publishes, check that the package grants this
+repository Admin access. If lack of access blocked retention, grant
+access and rerun the failed job. GHCR starts new packages as private.
+Set the nightly package to public before testing access from
+`ponylang/action-testing`.
+
+Use the UTC tag from the publish log to resolve and pull the image.
 
 ```bash
-image=ghcr.io/ponylang/release-notes-reminder-bot-action
-digest=$(docker buildx imagetools inspect "$image:nightly" --format '{{ .Manifest.Digest }}')
+image=ghcr.io/ponylang/nightly/release-notes-reminder-bot-action
+nightly_tag=YYYYMMDD
+digest=$(docker buildx imagetools inspect "$image:$nightly_tag" --format '{{ .Manifest.Digest }}')
 docker pull "$image@$digest"
 ```
 
-Use the pulled image reference, `$image@$digest`, in the smoke check below.
+Use the pulled reference, `$image@$digest`, in the smoke check below.
+Deploy the scheduler change once GitHub has registered the Nightlies
+workflow on `main`. Verify the first scheduled dispatch from pony-services.
 
 ## Smoke check in action-testing
 
@@ -72,7 +81,8 @@ fixture's repository, PR number, and author. A real changelog label
 would also run the reminder already installed in that repository.
 
 Before release, build the candidate commit with `make build tag=smoke`.
-After release, pull the versioned GHCR image and use fresh PRs. Run the
+After release, pull the versioned GHCR image and use fresh PRs. To test
+a nightly image, use the digest from the Nightlies procedure above. Run the
 image with `docker run`, mount the fixture read-only, and set
 `GITHUB_EVENT_PATH` to the path inside the container. Pass the workflow
 token as `API_CREDENTIALS` and give the job `pull-requests: write`.
