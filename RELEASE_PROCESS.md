@@ -38,6 +38,31 @@ publishes `ghcr.io/ponylang/release-notes-reminder-bot-action:0.3.1` and
 `ghcr.io/ponylang/release-notes-reminder-bot-action:latest`. Check that
 `action.yml` at the version tag references the versioned GHCR image.
 
+## Nightly images
+
+The Nightlies workflow runs daily and supports manual runs from `main`.
+It tests and builds with the same nightly builder digest. On success
+it pushes `ghcr.io/ponylang/release-notes-reminder-bot-action:nightly`.
+The release workflow publishes the version tags and `latest`. The
+release announcement workflow removes old untagged images, including
+images left untagged by a nightly update.
+
+After Nightlies lands, dispatch it once from `main`.
+
+```bash
+gh workflow run nightlies.yml --repo ponylang/release-notes-reminder-bot-action --ref main
+```
+
+Wait for the workflow to pass, then resolve and pull the image by digest.
+
+```bash
+image=ghcr.io/ponylang/release-notes-reminder-bot-action
+digest=$(docker buildx imagetools inspect "$image:nightly" --format '{{ .Manifest.Digest }}')
+docker pull "$image@$digest"
+```
+
+Use the pulled image reference, `$image@$digest`, in the smoke check below.
+
 ## Smoke check in action-testing
 
 Use fresh, unlabeled fixture PRs in `ponylang/action-testing`. Give one PR

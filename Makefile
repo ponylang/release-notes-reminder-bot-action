@@ -5,14 +5,19 @@ DOCKER_BUILD_ARGS ?=
 all: build
 
 build:
-	docker build --pull $(DOCKER_BUILD_ARGS) -t "$(IMAGE):$(tag)" -t "$(IMAGE):latest" .
+	docker build --pull $(DOCKER_BUILD_ARGS) -t "$(IMAGE):$(tag)" .
 
 test-image:
 	docker build --pull $(DOCKER_BUILD_ARGS) --target test .
 
 push: build
+	docker tag "$(IMAGE):$(tag)" "$(IMAGE):latest"
 	docker push "$(IMAGE):$(tag)"
 	docker push "$(IMAGE):latest"
+
+push-nightly:
+	$(MAKE) build tag=nightly
+	docker push "$(IMAGE):nightly"
 
 binary:
 	corral run -- ponyc -Dlibressl -o build reminder
@@ -26,4 +31,4 @@ lint:
 	corral fetch
 	corral run -- pony-lint reminder
 
-.PHONY: all build push binary test lint test-image
+.PHONY: all build push push-nightly binary test lint test-image
