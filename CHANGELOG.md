@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file. This projec
 
 ### Changed
 
+- Run the release notes reminder in Pony ([PR #69](https://github.com/ponylang/release-notes-reminder-bot-action/pull/69))
 
 ## [0.1.2] - 2026-05-28
 
