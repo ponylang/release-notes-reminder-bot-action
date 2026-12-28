@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. This projec
 
 ### Fixed
 
+- Accept both documented credential formats ([PR #66](https://github.com/ponylang/release-notes-reminder-bot-action/pull/66))
 
 ### Added
 
