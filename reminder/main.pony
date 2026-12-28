@@ -46,8 +46,14 @@ actor Main
 
       match \exhaustive\ _Credential(raw)
       | let token: req.GitHubToken =>
-        _Reminder(env, event, req.Credentials(TCPConnectAuth(env.root), token))
-          .start()
+        try
+          let ssl = _TrustStore(FileAuth(env.root), vars)?
+          let auth = TCPConnectAuth(env.root)
+          let creds = req.Credentials(auth, token where ssl_ctx' = ssl)
+          _Reminder(env, event, creds).start()
+        else
+          _Fail(env, "Cannot load the configured TLS certificate authorities.")
+        end
       | let failure: ValidationFailure =>
         _Fail(env, "API_CREDENTIALS must contain a GitHub token.")
       end

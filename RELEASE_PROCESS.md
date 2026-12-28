@@ -33,10 +33,32 @@ git tag release-0.3.1
 git push origin release-0.3.1
 ```
 
-The release workflow builds the action from the resulting version tag and
-publishes `ghcr.io/ponylang/release-notes-reminder-bot-action:0.3.1` and
-`ghcr.io/ponylang/release-notes-reminder-bot-action:latest`. Check that
-`action.yml` at the version tag references the versioned GHCR image.
+The release workflow creates the GitHub Release for the version tag
+before building the action. It publishes these files on the GitHub
+Release:
+
+* `release-notes-reminder-bot-action-x86-64-unknown-linux.tar.gz`
+* `release-notes-reminder-bot-action-x86-64-unknown-linux.tar.gz.sha512`
+
+The Linux archive contains a static x86-64 executable named `reminder`
+under the version directory. The binary uses the system CA bundle by
+default. Set `SSL_CERT_FILE` for a different CA bundle or
+`SSL_CERT_DIR` for one hash-indexed CA directory. Set `API_CREDENTIALS`
+and `GITHUB_EVENT_PATH` as you would for the Docker action.
+
+The workflow also publishes the image with the same executable to
+`ghcr.io/ponylang/release-notes-reminder-bot-action:0.3.1` and
+`ghcr.io/ponylang/release-notes-reminder-bot-action:latest`. The
+announcement publishes the release notes after both uploads succeed.
+Check that `action.yml` at the version tag references the versioned GHCR
+image, the GitHub Release has both files, and the checksum matches the
+downloaded archive.
+
+If the upload fails before announcement, rerun the publish job to
+replace the archive and checksum before starting another version.
+The upload removes existing files with those names before uploading
+replacements. If the retry fails, one or both files can be missing.
+Check that the archive matches its checksum.
 
 ## Nightly images
 
@@ -101,6 +123,9 @@ As documented above, a release is started by pushing a tag of the form `release-
 
 ## Announce release
 
-The release process can be manually restarted from here by push a tag of the form `announce-x.y.z`. The tag must be on a commit that is after "Release x.y.z" commit that was generated during the `Start a release` portion of the process.
-
-If you need to restart from here, you will need to pull the latest updates from the release-notes-reminder-bot-action repo as it will have changed and the commit you need to tag will not be available in your copy of the repo with pulling.
+If the announcement job ran and failed, rerun the failed job. If the
+uploads succeeded but no announcement ran, pull the latest changes to
+`main` and push an `announce-x.y.z` tag on a commit after the release
+commit. Before the first announcement, the workflow verifies the
+archive checksum and compares the archive binary with the binary in
+the versioned image.

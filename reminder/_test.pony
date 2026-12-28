@@ -1,3 +1,5 @@
+use "collections"
+use "files"
 use "pony_test"
 use req = "github_rest_api/request"
 
@@ -6,6 +8,7 @@ primitive \nodoc\ _Tests is TestList
     test(_TestEvent)
     test(_TestPolicy)
     test(_TestCredential)
+    test(_TestTrustStore)
 
 class \nodoc\ iso _TestEvent is UnitTest
   fun name(): String => "reminder/event"
@@ -83,3 +86,18 @@ class \nodoc\ iso _TestCredential is UnitTest
     h.assert_eq[String]("example_token", empty_prefix())
     h.assert_error({()? => _Credential("actor:") as req.GitHubToken })
     h.assert_error({()? => _Credential("actor:bad\ntoken") as req.GitHubToken })
+
+class \nodoc\ iso _TestTrustStore is UnitTest
+  fun name(): String => "reminder/trust-store"
+
+  fun apply(h: TestHelper) =>
+    let auth = FileAuth(h.env.root)
+    let bad_file =
+      recover val Map[String, String] .> update("SSL_CERT_FILE", "") end
+    let bad_dir =
+      recover val Map[String, String] .> update("SSL_CERT_DIR", "") end
+    let non_dir =
+      recover val Map[String, String] .> update("SSL_CERT_DIR", "/dev/null") end
+    h.assert_error({()? => _TrustStore(auth, bad_file)? })
+    h.assert_error({()? => _TrustStore(auth, bad_dir)? })
+    h.assert_error({()? => _TrustStore(auth, non_dir)? })

@@ -1,6 +1,10 @@
 ARG BUILDER=ghcr.io/ponylang/shared-docker-ci-standard-builder-with-libressl-4.3.3:nightly
 FROM ${BUILDER} AS build
 
+RUN apk list -I musl | grep -q '^musl-1\.2\.6-' \
+    && apk list -I gcc | grep -q '^gcc-15\.2\.0-' \
+    && /usr/local/bin/openssl version | grep -qx 'LibreSSL 4.3.3'
+
 WORKDIR /src
 COPY corral.json lock.json Makefile ./
 RUN corral fetch
@@ -12,11 +16,8 @@ RUN make test
 
 FROM alpine:3.24
 
-RUN apk add --no-cache ca-certificates libatomic libgcc \
-    && mkdir -p /usr/local/etc/ssl \
-    && ln -s /etc/ssl/certs/ca-certificates.crt /usr/local/etc/ssl/cert.pem
-COPY --from=build /usr/local/lib/libssl.so.60.0.2 /usr/local/lib/libssl.so.60
-COPY --from=build /usr/local/lib/libcrypto.so.57.0.2 /usr/local/lib/libcrypto.so.57
+RUN apk add --no-cache ca-certificates
+COPY LICENSE LICENSES/ /usr/share/licenses/release-notes-reminder-bot-action/
 COPY --from=build /src/build/reminder /usr/local/bin/reminder
 
 RUN /usr/local/bin/reminder --ponyhelp > /dev/null
