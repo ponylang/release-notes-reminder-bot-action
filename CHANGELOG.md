@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file. This projec
 
 ### Changed
 
+- Use scratch for the action image ([PR #71](https://github.com/ponylang/release-notes-reminder-bot-action/pull/71))
 
 ## [0.2.0] - 2026-12-30
 
