@@ -14,12 +14,15 @@ RUN make binary
 FROM build AS test
 RUN make test
 
-FROM alpine:3.24
+FROM alpine:3.24 AS certs
 
 RUN apk add --no-cache ca-certificates
+
+FROM scratch
+COPY --from=certs /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY LICENSE LICENSES/ /usr/share/licenses/release-notes-reminder-bot-action/
 COPY --from=build /src/build/reminder /usr/local/bin/reminder
 
-RUN /usr/local/bin/reminder --ponyhelp > /dev/null
+RUN ["/usr/local/bin/reminder", "--ponyhelp"]
 
 ENTRYPOINT ["/usr/local/bin/reminder"]
