@@ -24,7 +24,7 @@ jobs:
     name: Prompt to add release notes
     steps:
       - name: Prompt to add release notes
-        uses: docker://ghcr.io/ponylang/release-notes-reminder-bot-action:0.1.2
+        uses: docker://ghcr.io/ponylang/release-notes-reminder-bot-action:0.2.0
         env:
           API_CREDENTIALS: ${{ secrets.GITHUB_TOKEN }}
 ```
